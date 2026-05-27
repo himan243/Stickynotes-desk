@@ -73,6 +73,10 @@
           title: 'Sticky Note Reminder!', 
           body: note.content.substring(0, 100)
         });
+        
+        // Send Telegram Notification
+        await sendTelegramMessage(note.content);
+
         // Clear from DB
         await handleScheduleNote(note.id, null);
         // Remove from local lock after a delay to ensure DB sync happened
@@ -81,6 +85,37 @@
     } catch (err) {
       console.error("[Notifications] Error:", err);
       notifiedIds.delete(note.id); // Release lock on error
+    }
+  }
+
+  async function sendTelegramMessage(text: string) {
+    const token = import.meta.env.VITE_TELEGRAM_BOT_TOKEN;
+    const chatId = import.meta.env.VITE_TELEGRAM_CHAT_ID;
+
+    if (!token || !chatId) {
+      console.warn("[Telegram] Credentials missing in .env");
+      return;
+    }
+
+    try {
+      const response = await fetch(`https://api.telegram.org/bot${token}/sendMessage`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          chat_id: chatId,
+          text: `🔔 *Sticky Note Reminder!*\n\n${text}`,
+          parse_mode: 'Markdown'
+        })
+      });
+
+      if (!response.ok) {
+        const errorData = await response.json();
+        console.error("[Telegram] Error response:", errorData);
+      } else {
+        console.log("[Telegram] Message sent successfully");
+      }
+    } catch (err) {
+      console.error("[Telegram] Fetch failed:", err);
     }
   }
 
