@@ -1,0 +1,15 @@
+@import "tailwindcss";
+
+@theme {
+  --color-brand: #3b82f6;
+}
+
+:root {
+  background-color: transparent !important;
+}
+
+body {
+  margin: 0;
+  overflow: hidden;
+  background-color: transparent !important;
+}
