@@ -10,6 +10,7 @@
     content: string;
     createdAt: any;
     reminderAt?: Timestamp;
+    completed?: boolean;
   }
 
   let notes = $state<Note[]>([]);
@@ -134,6 +135,7 @@
       await addDoc(collection(db, "notes"), {
         content: newNote,
         createdAt: serverTimestamp(),
+        completed: false
       });
       newNote = "";
       
@@ -151,6 +153,17 @@
       await deleteDoc(doc(db, "notes", id));
     } catch (e) {
       console.error("Error deleting note:", e);
+    }
+  }
+
+  async function handleToggleComplete(id: string, currentStatus: boolean) {
+    if (!db) return;
+    try {
+      await updateDoc(doc(db, "notes", id), {
+        completed: !currentStatus
+      });
+    } catch (e) {
+      console.error("Error toggling note status:", e);
     }
   }
 
@@ -243,25 +256,37 @@
         </div>
       {:else}
         {#each notes as note (note.id)}
-          <div class="mb-3 p-4 bg-white/40 border border-white/20 rounded-xl group hover:bg-white/60 transition-all shadow-sm relative">
-            <div class="absolute top-2 right-2 flex flex-col gap-1 opacity-0 group-hover:opacity-100 transition-all">
+          <div class="mb-3 p-4 bg-white/40 border border-white/20 rounded-xl group hover:bg-white/60 transition-all shadow-sm relative {note.completed ? 'opacity-75' : ''}">
+            <div class="absolute top-2 right-2 flex flex-col items-end gap-1 transition-all">
+              <!-- Top Row: Tick -->
               <button 
-                onclick={() => handleDeleteNote(note.id)}
-                class="p-1.5 hover:bg-red-500/20 text-red-600 rounded-lg transition-all"
-                aria-label="Delete note"
+                onclick={() => handleToggleComplete(note.id, note.completed || false)}
+                class="p-1.5 {note.completed ? 'text-green-600 bg-green-500/10 opacity-100' : 'text-gray-400 opacity-0 group-hover:opacity-100'} hover:bg-green-500/20 rounded-lg transition-all"
+                aria-label="Toggle complete"
               >
-                <svg xmlns="http://www.w3.org/2000/svg" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><path d="M3 6h18"/><path d="M19 6v14c0 1-1 2-2 2H7c-1 0-2-1-2-2V6"/><path d="M8 6V4c0-1 1-2 2-2h4c1 0 2 1 2 2v2"/><line x1="10" x2="10" y1="11" y2="17"/><line x1="14" x2="14" y1="11" y2="17"/></svg>
+                <svg xmlns="http://www.w3.org/2000/svg" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"><polyline points="20 6 9 17 4 12"/></svg>
               </button>
-              <button 
-                onclick={() => { schedulingId = schedulingId === note.id ? null : note.id; selectedDateTime = ""; }}
-                class="p-1.5 hover:bg-blue-500/20 text-blue-600 rounded-lg transition-all"
-                aria-label="Schedule reminder"
-              >
-                <svg xmlns="http://www.w3.org/2000/svg" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="10"/><polyline points="12 6 12 12 16 14"/></svg>
-              </button>
+              
+              <!-- Bottom Row: Schedule and Delete -->
+              <div class="flex gap-1 opacity-0 group-hover:opacity-100 transition-all">
+                <button 
+                  onclick={() => { schedulingId = schedulingId === note.id ? null : note.id; selectedDateTime = ""; }}
+                  class="p-1.5 hover:bg-blue-500/20 text-blue-600 rounded-lg transition-all"
+                  aria-label="Schedule reminder"
+                >
+                  <svg xmlns="http://www.w3.org/2000/svg" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="10"/><polyline points="12 6 12 12 16 14"/></svg>
+                </button>
+                <button 
+                  onclick={() => handleDeleteNote(note.id)}
+                  class="p-1.5 hover:bg-red-500/20 text-red-600 rounded-lg transition-all"
+                  aria-label="Delete note"
+                >
+                  <svg xmlns="http://www.w3.org/2000/svg" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><path d="M3 6h18"/><path d="M19 6v14c0 1-1 2-2 2H7c-1 0-2-1-2-2V6"/><path d="M8 6V4c0-1 1-2 2-2h4c1 0 2 1 2 2v2"/><line x1="10" x2="10" y1="11" y2="17"/><line x1="14" x2="14" y1="11" y2="17"/></svg>
+                </button>
+              </div>
             </div>
 
-            <p class="text-sm text-black/80 leading-relaxed font-medium whitespace-pre-wrap pr-6">{note.content}</p>
+            <p class="text-sm {note.completed ? 'text-black/40 line-through italic' : 'text-black/80'} leading-relaxed font-medium whitespace-pre-wrap pr-16">{note.content}</p>
             
             {#if schedulingId === note.id}
               <div class="mt-3 p-2 bg-white/50 rounded-lg border border-blue-200">
