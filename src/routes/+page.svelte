@@ -17,6 +17,8 @@
   let newNote = $state("");
   let alwaysOnTop = $state(true);
   let schedulingId = $state<string | null>(null);
+  let editingId = $state<string | null>(null);
+  let editedContent = $state("");
   let selectedDateTime = $state("");
   let notifiedIds = new Set<string>();
 
@@ -156,6 +158,19 @@
     }
   }
 
+  async function handleUpdateNote(id: string) {
+    if (!db || !editedContent.trim()) return;
+    try {
+      await updateDoc(doc(db, "notes", id), {
+        content: editedContent
+      });
+      editingId = null;
+      editedContent = "";
+    } catch (e) {
+      console.error("Error updating note:", e);
+    }
+  }
+
   async function handleToggleComplete(id: string, currentStatus: boolean) {
     if (!db) return;
     try {
@@ -205,6 +220,10 @@
   function startDrag() {
     console.log("[JS] Starting drag...");
     invoke("start_dragging");
+  }
+
+  function focusAction(node: HTMLInputElement) {
+    node.focus();
   }
 </script>
 
@@ -286,7 +305,39 @@
               </div>
             </div>
 
-            <p class="text-sm {note.completed ? 'text-black/40 line-through italic' : 'text-black/80'} leading-relaxed font-medium whitespace-pre-wrap pr-16">{note.content}</p>
+            <div class="pr-16">
+              {#if editingId === note.id}
+                <input 
+                  bind:value={editedContent}
+                  use:focusAction
+                  class="w-full bg-transparent border-b border-black/20 text-sm {note.completed ? 'text-black/40 italic' : 'text-black/80'} font-medium focus:outline-none focus:border-black/40 transition-all py-0"
+                  onkeydown={(e) => {
+                    if (e.key === 'Enter') {
+                      handleUpdateNote(note.id);
+                    }
+                    if (e.key === 'Escape') {
+                      editingId = null;
+                    }
+                  }}
+                  onblur={() => {
+                    if (editingId === note.id) handleUpdateNote(note.id);
+                  }}
+                />
+              {:else}
+                <div class="relative">
+                  <p class="inline text-sm {note.completed ? 'text-black/40 line-through italic' : 'text-black/80'} leading-relaxed font-medium whitespace-pre-wrap">
+                    {note.content}
+                    <button 
+                      onclick={() => { editingId = note.id; editedContent = note.content; }}
+                      class="inline-flex items-center align-middle ml-1.5 p-0.5 opacity-0 group-hover:opacity-100 text-black/30 hover:text-black/60 transition-all translate-y-[-1px]"
+                      aria-label="Edit note"
+                    >
+                      <svg xmlns="http://www.w3.org/2000/svg" width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><path d="M17 3a2.828 2.828 0 1 1 4 4L7.5 20.5 2 22l1.5-5.5L17 3z"/></svg>
+                    </button>
+                  </p>
+                </div>
+              {/if}
+            </div>
             
             {#if schedulingId === note.id}
               <div class="mt-3 p-2 bg-white/50 rounded-lg border border-blue-200">
@@ -307,6 +358,7 @@
                 </div>
               </div>
             {/if}
+
 
             <div class="mt-2 text-[10px] text-black/40 flex justify-between font-bold items-center">
               <span>{note.createdAt?.toDate().toLocaleTimeString() || 'Just now'}</span>
